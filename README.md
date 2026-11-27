@@ -4,7 +4,9 @@ English | [简体中文](#简体中文)
 
 ## English
 
-**Prompt Override (`0.2.3`)** manages multiple OpenCode `build` agent system prompt profiles in `~/.config/opencode/agents/build.md`, visually and interactively aligned 1:1 with `openchamber-agents` (Rule Profiles). Every apply or restore previews line-by-line diffs, backs up the existing file, writes atomically with read-back verification, and can write back the empty stub (`mode: all`) to hand control back to the OpenCode default. Uses SDK 2.7.2.
+**Prompt Override (`0.2.4`)** manages multiple OpenCode `build` agent system prompt profiles in `~/.config/opencode/agents/build.md`, visually and interactively aligned 1:1 with `openchamber-agents` (Rule Profiles). Every apply or restore previews line-by-line diffs, backs up the existing file, writes atomically with read-back verification, and can write back the empty stub (`mode: all`) to hand control back to the OpenCode default. Uses SDK 2.8.1.
+
+Version 0.2.4 no longer attributes generic file errors to non-Latin-1 project paths. Missing files, permissions, timeouts and uncertain writes remain distinct. It adds no permissions and does not modify user prompts or automatically rebase the upstream baseline.
 
 ### Highlights
 
@@ -37,7 +39,9 @@ Requires OpenChamber **2.4.0 or newer**. This extension replaces the complete bu
 
 ## 简体中文
 
-当前版本 **0.2.3**，核对日期 **2026-11-16**。管理 `~/.config/opencode/agents/build.md`：方案库编辑、差异预览、启用覆盖、备份恢复与还原默认（写回空 stub）。面板和工作状态分区与「全局规则（`openchamber-agents`）」保持 1:1 视觉与交互对齐，文案跟随宿主语言在简体中文和英文间切换。
+当前版本 **0.2.4**，核对日期 **2026-11-27**。管理 `~/.config/opencode/agents/build.md`：方案库编辑、差异预览、启用覆盖、备份恢复与还原默认（写回空 stub）。面板和工作状态分区与「全局规则（`openchamber-agents`）」保持 1:1 视觉与交互对齐，文案跟随宿主语言在简体中文和英文间切换。
+
+0.2.4 升级 SDK 至 `2.8.1`，修正通用文件错误被错误归因为中文目录的问题；缺失、权限、超时和写入结果不确定仍分别提示。不修改用户提示词、不自动更新上游基线、不新增权限。
 
 0.2.3 将 `@openchamber/sdk` 升级至 `2.7.2`（支持宿主字体缩放 `len()` 几何样式与最新校验契约），并在 `package.json` 补充 `"files": ["panel/", "README.md"]` 字段。
 
