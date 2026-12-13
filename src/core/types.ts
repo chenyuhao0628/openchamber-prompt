@@ -86,7 +86,10 @@ export type Files = {
 export class ConflictError extends Error {}
 
 export const sameSnapshot = (a: Snapshot, b: Snapshot): boolean => a.exists === b.exists && a.content === b.content;
-export const isStub = (content: string): boolean => content.trim() === '' || content.trim() === '---\nmode: all\n---';
+export const isStub = (content: string): boolean => {
+  const normalized = content.replace(/\r\n/g, '\n').trim();
+  return normalized === '' || normalized === '---\nmode: all\n---';
+};
 
 export const extractBody = (content: string): string => {
   const match = content.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/);
@@ -127,27 +130,32 @@ export const estimateTokens = (text: string): number => {
   return Math.max(1, Math.round(cjk * 1.45 + rest / 4));
 };
 
-export const extractMarkdownHeadings = (text: string, maxItems = 40): MarkdownHeading[] => {
+export const extractMarkdownHeadings = (text: string, maxItems = 80): MarkdownHeading[] => {
   if (!text) return [];
   const headings: MarkdownHeading[] = [];
   const lines = text.split('\n');
   let offset = 0;
-  let inCodeFence = false;
+  let fenceChar = '';
   for (let index = 0; index < lines.length; index += 1) {
     const rawLine = lines[index];
     const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
-    if (/^\s*```/.test(line)) {
-      inCodeFence = !inCodeFence;
-    } else if (!inCodeFence) {
+    const fence = /^\s*(```|~~~)/.exec(line);
+    if (fence) {
+      if (!fenceChar) fenceChar = fence[1][0];
+      else if (fence[1][0] === fenceChar) fenceChar = '';
+    } else if (!fenceChar) {
       const match = /^(#{1,3})\s+(.+?)\s*$/.exec(line);
       if (match) {
-        headings.push({
-          level: match[1].length,
-          title: match[2].replace(/\s+#+\s*$/, '').slice(0, 64),
-          line: index + 1,
-          offset,
-        });
-        if (headings.length >= maxItems) break;
+        const title = match[2].replace(/\s+#+\s*$/, '').trim().slice(0, 80);
+        if (title) {
+          headings.push({
+            level: match[1].length,
+            title,
+            line: index + 1,
+            offset,
+          });
+          if (headings.length >= maxItems) break;
+        }
       }
     }
     offset += rawLine.length + 1;

@@ -36,7 +36,7 @@ export class FileOperationError extends Error {
   readonly code: unknown;
   constructor(operation: Operation, path: string, cause: unknown, t: Translate = identity) {
     const action = operation === 'write' ? t('写入') : t('读取');
-    super(t('{action} {target}失败：{reason}{suffix}', {
+    super(t('{action}{target}失败：{reason}{suffix}', {
       action,
       target: targetLabel(path, operation, t),
       reason: hostErrorMessage(cause, t),

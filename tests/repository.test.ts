@@ -13,6 +13,7 @@ import {
   estimateTokens,
   extractBody,
   extractMarkdownHeadings,
+  isStub,
   matchedProfile,
 } from '../src/core/types.ts';
 
@@ -272,4 +273,44 @@ test('备份目录过滤非备份文件', async () => {
   files.data.set(`${BACKUP_DIR}/not-a-backup.json`, '{}');
   files.data.set(`${BACKUP_DIR}/1700000000000-00000000-0000-4000-8000-000000000001.json`, '{}');
   assert.deepEqual(await repo.listBackups(), ['1700000000000-00000000-0000-4000-8000-000000000001']);
+});
+
+test('CRLF stub 识别为内置默认，首次还原保留原基线，新建文件不虚报备份', async () => {
+  const { files, repo } = setup();
+  assert.equal(isStub('---\r\nmode: all\r\n---\r\n\r\n'), true);
+
+  files.data.delete(TARGET_PATH);
+  let loaded = await repo.load(true);
+  loaded = await repo.save(loaded, { name: '新建方案', content: 'Synthetic new body' });
+  const applied = await repo.apply(loaded, await repo.reviewProfile(loaded, loaded.library.profiles[0]!.id));
+  assert.equal(applied.backup, null);
+  assert.equal(applied.status, 'applied');
+
+  const { files: files2, repo: repo2 } = setup();
+  const originalCustom = '---\nmode: all\n---\n\nOriginal custom prompt.\n';
+  files2.data.set(TARGET_PATH, originalCustom);
+  const loaded2 = await repo2.load(true);
+  const restored = await repo2.apply(loaded2, await repo2.reviewRestore(loaded2));
+  assert.equal(restored.state?.baseline.content, originalCustom);
+  assert.ok(restored.backup);
+});
+
+test('旧版 presets.json 多重重名且超长名称迁移后仍可通过 parseLibrary 校验', async () => {
+  const { files, repo } = setup();
+  const longName = 'A'.repeat(60);
+  files.data.set(PRESETS_PATH, JSON.stringify({
+    version: 1,
+    presets: Array.from({ length: 12 }, (_, idx) => ({
+      id: `p-${idx}`,
+      name: longName,
+      content: `Body ${idx}`,
+      createdAt: 1_700_000_000_000 + idx,
+      updatedAt: 1_700_000_000_000 + idx,
+    })),
+  }));
+  const loaded = await repo.load(true);
+  assert.equal(loaded.library.profiles.length, 12);
+  const reloaded = parseLibrary(files.data.get(LIBRARY_PATH)!);
+  assert.equal(new Set(reloaded.profiles.map((p) => p.name)).size, 12);
+  assert.ok(reloaded.profiles.every((p) => p.name.length <= 60));
 });

@@ -309,8 +309,8 @@ export const mountView = (root: HTMLElement, i18n: I18n, callbacks: {
   editorTextarea.spellcheck = false;
   nameInput.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
-    event.preventDefault();
     if (event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
     editorTextarea.focus();
   });
 
@@ -401,6 +401,8 @@ export const mountView = (root: HTMLElement, i18n: I18n, callbacks: {
     buttons.get('refresh')!.update({ label: t('重新读取') });
     buttons.get('copyPath')!.update({ label: t('复制路径') });
     buttons.get('importCurrent')!.update({ label: t('读取当前为草稿') });
+    buttons.get('diffCurrent')!.update({ label: t('对比当前差异') });
+    unmatchedText.textContent = t('当前 build.md 覆盖内容未匹配任何已保存方案。');
     buttons.get('new')!.update({ label: t('新建') });
     buttons.get('copy')!.update({ label: t('复制') });
     buttons.get('import')!.update({ label: t('导入') });
@@ -514,7 +516,7 @@ export const mountView = (root: HTMLElement, i18n: I18n, callbacks: {
               loaded
               && loaded.status === 'applied'
               && !isStub(loaded.current.content)
-              && composePrompt(item.content) === loaded.current.content,
+              && extractBody(item.content) === extractBody(loaded.current.content),
             );
             const hint = item.archived
               ? t('已归档')

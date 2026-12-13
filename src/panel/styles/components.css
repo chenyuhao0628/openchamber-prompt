@@ -36,7 +36,7 @@
 .po-diff-mark { padding: 1px 0; text-align: center; color: var(--oc-muted); user-select: none; }
 .po-diff-line code { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; padding: 1px 8px 1px 6px; }
 .po-diff-line[data-kind="add"] { background: color-mix(in srgb, var(--oc-success) 11%, transparent); color: var(--oc-success-text); }
-.po-diff-line[data-kind="add"] .ag-diff-mark, .po-diff-line[data-kind="add"] .po-diff-mark { color: var(--oc-success-text); font-weight: 600; }
+.po-diff-line[data-kind="add"] .po-diff-mark { color: var(--oc-success-text); font-weight: 600; }
 .po-diff-line[data-kind="remove"] { background: color-mix(in srgb, var(--oc-error) 11%, transparent); color: var(--oc-error-text); }
 .po-diff-line[data-kind="remove"] .po-diff-mark { color: var(--oc-error-text); font-weight: 600; }
 .po-diff-gap { margin: 0; padding: 5px 12px; color: var(--oc-muted); font: 11px/1.5 var(--oc-font); background: var(--oc-hover); border-block: 1px solid color-mix(in srgb, var(--oc-border) 60%, transparent); }

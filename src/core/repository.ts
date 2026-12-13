@@ -46,7 +46,8 @@ const validPreset = (value: unknown): value is PromptPreset => {
   return (
     typeof item.id === 'string' && item.id.length > 0 && item.id.length <= 120
     && typeof item.name === 'string' && item.name.trim().length > 0 && item.name.length <= MAX_PRESET_NAME
-    && typeof item.content === 'string' && item.content.length <= MAX_PROMPT
+    && !/[\0\r\n]/.test(item.name)
+    && typeof item.content === 'string' && item.content.length <= MAX_PROMPT && !item.content.includes('\0')
     && Number.isFinite(item.createdAt)
     && Number.isFinite(item.updatedAt)
   );
@@ -131,10 +132,8 @@ const detectStatus = (state: State | null, current: Snapshot): Status => {
   return 'drifted';
 };
 
-const baselineFor = (loaded: Loaded, review: Review, current: Snapshot): Snapshot => {
+const baselineFor = (loaded: Loaded, _review: Review, current: Snapshot): Snapshot => {
   if (loaded.state) return loaded.state.baseline;
-  if (review.source === 'restore') return { exists: true, content: isStub(review.content) ? STUB : review.content };
-  if (review.source === 'backup') return { exists: true, content: isStub(review.content) ? review.content : STUB };
   return current;
 };
 
@@ -175,9 +174,13 @@ export const createRepository = (
     const profiles: Profile[] = [];
     for (const preset of legacy.presets) {
       const id = validId(preset.id) && !ids.has(preset.id) ? preset.id : uuid();
-      let name = preset.name.trim().slice(0, MAX_PRESET_NAME);
-      if (names.has(name)) {
-        name = `${name.slice(0, MAX_PRESET_NAME - 4)} (${profiles.length + 1})`;
+      const base = preset.name.trim().slice(0, MAX_PRESET_NAME);
+      let name = base;
+      let suffixIndex = 2;
+      while (names.has(name)) {
+        const suffix = ` (${suffixIndex})`;
+        name = `${base.slice(0, Math.max(1, MAX_PRESET_NAME - suffix.length))}${suffix}`;
+        suffixIndex += 1;
       }
       ids.add(id);
       names.add(name);
@@ -264,7 +267,7 @@ export const createRepository = (
     const profile = library.profiles.find((item) => item.id === id);
     if (!profile) throw new ConflictError(t('此方案不存在，请重新读取。'));
     const [current, stateRaw] = await Promise.all([readCurrent(), readStateRaw()]);
-    if (archived && current.exists && !isStub(current.content) && composePrompt(profile.content) === current.content) {
+    if (archived && current.exists && !isStub(current.content) && extractBody(profile.content) === extractBody(current.content)) {
       throw new Error(t('该方案与当前生效的 build.md 一致，请先启用其他方案或还原默认后再归档。'));
     }
     profile.archived = archived;
@@ -337,18 +340,18 @@ export const createRepository = (
     }
   };
 
-  const reviewBackup = async (id: string): Promise<Review> => {
+  const reviewBackup = async (id: string, locale?: string): Promise<Review> => {
     const item = await readBackup(id);
     return {
       source: 'backup',
-      name: new Date(item.createdAt).toLocaleString(),
+      name: new Date(item.createdAt).toLocaleString(locale),
       before: await readCurrent(),
       content: item.content,
       backupId: id,
     };
   };
 
-  const apply = async (loaded: Loaded, review: Review): Promise<Loaded> => {
+  const apply = async (loaded: Loaded, review: Review): Promise<Loaded & { backup: string | null }> => {
     if (review.readonly) {
       throw new Error(t('只读差异对比不能直接写入，请先保存方案再预览启用。'));
     }
@@ -368,16 +371,17 @@ export const createRepository = (
       throw new ConflictError(t('build.md 在预览后已被修改，未写入。请返回并重新预览差异。'));
     }
     if (current.exists && current.content === review.content && loaded.status !== 'drifted' && loaded.status !== 'baseline') {
-      return load(false);
+      return { ...(await load(false)), backup: null };
     }
 
+    let createdBackup: string | null = null;
     if (current.exists && current.content !== review.content) {
       const actionLabel = review.source === 'backup'
         ? t('恢复备份“{name}”', { name: review.name })
         : review.source === 'restore'
           ? t('还原默认')
           : t('启用“{name}”', { name: review.name });
-      await backup(t('{label}前', { label: actionLabel }), current.content);
+      createdBackup = await backup(t('{label}前', { label: actionLabel }), current.content);
     }
 
     if (review.source === 'profile') await sameLibraryRaw(files, loaded.libraryRaw, t);
@@ -409,7 +413,7 @@ export const createRepository = (
     if (await files.read(STATE_PATH) !== raw) {
       throw new Error(t('build.md 已写入，但覆盖状态回读不一致。请重新读取确认，不要重复应用。'));
     }
-    return load(false);
+    return { ...(await load(false)), backup: createdBackup };
   };
 
   const exportProfile = async (profile: Profile): Promise<string> => {
